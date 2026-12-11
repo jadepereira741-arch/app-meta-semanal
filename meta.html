@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta da Semana</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#F3F7F6;--card:#fff;--ink:#12302D;--teal:#0F766E;--teal-light:#CCEBE7;--coral:#EA580C;--line:#D5E0DE;--muted:#5C7572}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:"Plus Jakarta Sans",system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;padding:1.25rem}
+  main{max-width:520px;margin:auto;display:grid;gap:1rem}
+  h1{font-size:2rem;font-weight:800;color:var(--teal);letter-spacing:-.02em}
+  h2{font-size:1.1rem;margin-bottom:.8rem}
+  .sub{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.2rem}
+  label{display:block;font-weight:600;margin-bottom:.4rem}
+  input[type=number]{width:100%;font:inherit;font-size:1.2rem;padding:.7rem .9rem;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  input[type=number]:focus{outline:none;border-color:var(--teal)}
+  :focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+  .nums{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+  .nums small{display:block;color:var(--muted);font-size:.85rem}
+  .nums strong{font-size:1.6rem;font-weight:800}
+  #falta{color:var(--coral)}
+  .bar{height:16px;background:var(--teal-light);border-radius:999px;overflow:hidden}
+  .bar div{height:100%;width:0;background:var(--teal);border-radius:999px;transition:width .4s}
+  .pct{margin-top:.4rem;font-weight:600;font-size:.9rem;color:var(--muted)}
+  #msg{margin-top:1rem;padding:.9rem 1rem;background:var(--teal-light);border-radius:12px;font-weight:600}
+  #msg.ok{background:var(--teal);color:#fff}
+  ul{list-style:none;padding:0;display:grid;gap:.6rem}
+  li{display:grid;grid-template-columns:auto 1fr 130px;gap:.7rem;align-items:center;padding:.5rem .6rem;border-radius:12px}
+  li.hoje{background:var(--teal-light)}
+  li.off .nome{color:var(--muted);text-decoration:line-through}
+  li.off input[type=number]{opacity:.4}
+  li input[type=checkbox]{width:22px;height:22px;accent-color:var(--teal)}
+  li input[type=number]{font-size:1rem;padding:.5rem .6rem}
+  .tag{font-size:.75rem;background:var(--teal);color:#fff;border-radius:999px;padding:.05rem .5rem;margin-left:.4rem}
+  .hint{margin-top:.8rem;font-size:.85rem;color:var(--muted)}
+  button{font:inherit;font-weight:600;padding:.8rem 1rem;border-radius:12px;border:2px solid var(--teal);background:transparent;color:var(--teal);cursor:pointer}
+  button:hover{background:var(--teal);color:#fff}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Meta da semana</h1>
+    <p class="sub">Registre suas vendas e veja quanto falta vender por dia.</p>
+  </header>
+
+  <section class="card">
+    <label for="meta">Minha meta da semana (R$)</label>
+    <input id="meta" type="number" inputmode="decimal" min="0" placeholder="Ex.: 5000">
+  </section>
+
+  <section class="card" aria-live="polite">
+    <div class="nums">
+      <div><small>Já vendi</small><strong id="vendido">R$ 0,00</strong></div>
+      <div><small>Falta vender</small><strong id="falta">R$ 0,00</strong></div>
+    </div>
+    <div class="bar" role="progressbar" aria-label="Progresso da meta" aria-valuemin="0" aria-valuemax="100" id="barra"><div id="fill"></div></div>
+    <p class="pct" id="pct">0% da meta</p>
+    <p id="msg"></p>
+  </section>
+
+  <section class="card">
+    <h2>Vendas por dia</h2>
+    <ul id="dias"></ul>
+    <p class="hint">Desmarque os dias em que você não vai trabalhar. O app divide o que falta só entre os dias que sobram.</p>
+  </section>
+
+  <button id="limpar" type="button">Começar nova semana</button>
+</main>
+
+<script>
+const NOMES = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
+const KEY = "meta-semanal-v1";
+const hoje = (new Date().getDay() + 6) % 7; // segunda = 0
+const $ = id => document.getElementById(id);
+const brl = n => n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const num = v => parseFloat(v) || 0;
+
+let estado = { meta:"", dias: NOMES.map((_,i) => ({ on: i < 6, v:"" })) };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.dias && s.dias.length === 7) estado = s; } catch(e){}
+function salvar(){ try { localStorage.setItem(KEY, JSON.stringify(estado)); } catch(e){} }
+
+function montar(){
+  $("meta").value = estado.meta;
+  $("dias").innerHTML = "";
+  NOMES.forEach((nome,i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<input type="checkbox" aria-label="Trabalho na ${nome}">
+      <span class="nome">${nome}${i === hoje ? '<span class="tag">hoje</span>' : ""}</span>
+      <input type="number" inputmode="decimal" min="0" placeholder="R$ 0" aria-label="Vendas de ${nome}">`;
+    const [chk, , val] = li.children;
+    chk.checked = estado.dias[i].on;
+    val.value = estado.dias[i].v;
+    li.classList.toggle("off", !chk.checked);
+    li.classList.toggle("hoje", i === hoje);
+    chk.addEventListener("change", () => { estado.dias[i].on = chk.checked; li.classList.toggle("off", !chk.checked); atualizar(); });
+    val.addEventListener("input", () => { estado.dias[i].v = val.value; atualizar(); });
+    $("dias").appendChild(li);
+  });
+}
+
+function atualizar(){
+  const meta = num(estado.meta);
+  const vendido = estado.dias.reduce((s,d) => s + num(d.v), 0);
+  const falta = Math.max(0, meta - vendido);
+  const pct = meta > 0 ? Math.min(100, vendido / meta * 100) : 0;
+  const restantes = estado.dias.filter((d,i) => d.on && i >= hoje).length;
+
+  $("vendido").textContent = brl(vendido);
+  $("falta").textContent = brl(falta);
+  $("fill").style.width = pct + "%";
+  $("barra").setAttribute("aria-valuenow", Math.round(pct));
+  $("pct").textContent = Math.round(pct) + "% da meta";
+
+  let texto, ok = false;
+  if (meta <= 0) texto = "Digite a meta da semana para começar.";
+  else if (falta === 0) { texto = "Meta batida! Parabéns. Daqui para frente é bônus."; ok = true; }
+  else if (restantes === 0) texto = "A semana acabou e faltaram " + brl(falta) + ". Na próxima você consegue.";
+  else texto = "Para bater a meta, venda cerca de " + brl(falta / restantes) + " por dia, contando hoje, nos " + restantes + (restantes === 1 ? " dia que falta." : " dias que faltam.");
+  $("msg").textContent = texto;
+  $("msg").className = ok ? "ok" : "";
+  salvar();
+}
+
+$("meta").addEventListener("input", e => { estado.meta = e.target.value; atualizar(); });
+$("limpar").addEventListener("click", () => {
+  if (!confirm("Limpar as vendas e começar uma nova semana?")) return;
+  estado.dias.forEach(d => d.v = "");
+  montar(); atualizar();
+});
+
+montar();
+atualizar();
+</script>
+</body>
+</html>
